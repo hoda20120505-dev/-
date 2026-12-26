@@ -45,7 +45,7 @@ function boot(){show('boot');[523,659,784,1047].forEach((h,i)=>tone(h,i*.18,.5))
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tone(1500,0,.07);
 if(b.dataset.v)show(b.dataset.v);if(b.dataset.p)App.open(b.dataset.p);if(b.id==='prev')App.media(false);if(b.id==='next')App.media(true);if(b.id==='pwr'){$('off').hidden=false;App.screen(false)}if(b.dataset.v==='audio'){apps();$('find').hidden=true}if(b.dataset.v==='set')settings(b.dataset.k);if(b.dataset.v==='menu')menu()
 if(b.id==='nb')night(!$('u').classList.contains('night'));
-if(map){if(b.id==='in')map.zoomIn();if(b.id==='out')map.zoomOut();if(b.dataset.v==='map'){follow=true;if(pos)map.setView(pos)}}});
+if(map){if(b.id==='in')map.zoomIn();if(b.id==='out')map.zoomOut();if(b.dataset.v==='map'){follow=true;if(pos)map.setView(pos);again()}}});
 if(window.L){map=L.map('map',{zoomControl:false}).setView([35.68,139.76],15);
 L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,attribution:'地理院タイル'}).addTo(map);
 map.on('dragstart',()=>follow=false);
@@ -74,6 +74,8 @@ const s=steps[n];if(!s)return;const d=map.distance(pos,[s.maneuver.location[1],s
 msg(km(d)+'先 '+turn(s)+(s.name?'（'+s.name+'）':''));
 const key=n+(d<60?'a':d<300?'b':'');if(key!==String(n)&&key!==said){said=key;say((d<60?'まもなく':'およそ'+km(d)+'先')+turn(s)+'です')}
 if(d<25&&n<steps.length-1)n++}
+function again(){if(!goal)return;const s=steps[n];if(!s||!pos){say('ルートを検索中です');return}
+const d=map.distance(pos,[s.maneuver.location[1],s.maneuver.location[0]]);say((d<60?'まもなく':'およそ'+km(d)+'先')+turn(s)+'です')}
 function go(p){goal=p;steps=[];$('find').hidden=true;follow=true;show('map');route()}
 $('dest').onclick=()=>{show('map');$('find').hidden=false};
 $('close').onclick=()=>$('find').hidden=true;
@@ -95,7 +97,7 @@ q('#nt').textContent=d.title||(d.ok?'再生中の曲はありません':'曲名�
 q('#na').textContent=d.artist||'';q('#nl').textContent=d.album||'';
 q('#ntime').textContent=d.title?(d.playing?'▶ ':'❚❚ ')+mmss(d.pos)+(d.dur>0?' / '+mmss(d.dur):''):''}
 setInterval(tickNow,1000);
-const arrow=window.L&&L.divIcon({className:'',iconSize:[64,64],iconAnchor:[32,37],html:'<svg id="me" width="64" height="64" viewBox="0 0 100 100" style="transform-origin:50% 58%"><circle cx="50" cy="58" r="34" fill="#fff" fill-opacity=".75" stroke="#1463ff" stroke-width="7"/><path d="M50 8L72 72L50 60L28 72Z" fill="#1463ff" stroke="#fff" stroke-width="3"/></svg>'});
+const arrow=window.L&&L.divIcon({className:'',iconSize:[72,72],iconAnchor:[36,36],html:'<svg style="transform-origin:50% 50%" id="me" width="72" height="72" viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="none" stroke="#24406e" stroke-width="12"/><circle cx="50" cy="50" r="38" fill="none" stroke="#d6e4ff" stroke-width="7"/><path d="M50 40L71 84Q50 90 29 84Z" fill="#dff3ff" stroke="#24406e" stroke-width="2"/><path d="M50 40L50 72L32 83Z" fill="#1e90ff"/></svg>'});
 let dir=0,prev;
 function turnArrow(c){const p=[c.latitude,c.longitude];
 if(c.heading!=null&&!isNaN(c.heading)&&c.speed>1){dir=c.heading;prev=p}
