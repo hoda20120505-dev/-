@@ -20,6 +20,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     tts = new TextToSpeech(this, r -> { if (r == TextToSpeech.SUCCESS) tts.setLanguage(Locale.JAPAN); });
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
     s.setUserAgentString(s.getUserAgentString() + " HDDNavi/1.0");
     s.setMediaPlaybackRequiresUserGesture(false);
     web.setWebViewClient(new WebViewClient());
@@ -55,6 +56,29 @@ public class MainActivity extends Activity implements SensorEventListener {
       catch (Exception e) {}
     }
     return out.toString();
+  }
+  @JavascriptInterface public String allApps() {
+    android.content.pm.PackageManager pm = getPackageManager();
+    org.json.JSONArray out = new org.json.JSONArray();
+    java.util.HashSet<String> seen = new java.util.HashSet<>();
+    for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+      String p = r.activityInfo.packageName;
+      if (p.equals(getPackageName()) || !seen.add(p)) continue;
+      try { out.put(new org.json.JSONObject().put("pkg", p).put("name", r.loadLabel(pm).toString())); }
+      catch (org.json.JSONException e) {}
+    }
+    return out.toString();
+  }
+  @JavascriptInterface public String icon(String pkg) {
+    try {
+      android.graphics.drawable.Drawable d = getPackageManager().getApplicationIcon(pkg);
+      android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888);
+      d.setBounds(0, 0, 96, 96);
+      d.draw(new android.graphics.Canvas(bm));
+      java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+      bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+      return "data:image/png;base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
+    } catch (Exception e) { return ""; }
   }
   @JavascriptInterface public void media(boolean next) {
     android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);

@@ -16,14 +16,20 @@ button:active{filter:brightness(1.7)}
 #turn,#find{position:absolute;z-index:500;left:8px;right:8px;background:#06383aee;border:2px solid #7fe0d6;border-radius:8px;padding:8px;font-size:2.4vw}
 #turn{top:8px}#find{top:8px;max-height:85%;overflow:auto}#turn:empty,#find[hidden]{display:none}
 #find input{font:inherit;width:60%}#find button{display:block;width:100%;margin-top:6px;text-align:left}#find .row button{display:inline;width:auto}
-.skip{display:grid;grid-template-columns:1fr 1fr;gap:4px}#audio{overflow:auto;align-content:start;grid-auto-rows:22%}#off{position:fixed;inset:0;background:#000;z-index:2000}#off[hidden]{display:none}
+.skip{display:grid;grid-template-columns:1fr 1fr;gap:4px}#audio,#set{overflow:auto;align-content:start;grid-auto-rows:22%}#off{position:fixed;inset:0;background:#000;z-index:2000}#off[hidden]{display:none}
+.g #no{display:none}#set button.sel{background:#e0a020;color:#000;border-color:#fff}
+#menu,#conf{overflow:auto;align-content:start;grid-auto-rows:22%}
+.g button img{height:1.8em;width:1.8em;vertical-align:middle;margin-right:.4em}
 </style></head><body><div id="off" hidden></div><div id="u">
 <div class="side"><button id="pwr">PWR</button><button data-v="audio">AUDIO</button><div class="skip"><button id="prev">⏮</button><button id="next">⏭</button></div><button id="in">詳細</button></div>
 <div id="s">
 <div class="v on" id="map"></div>
 <div id="turn"></div><div id="find" hidden><div class="row"><input id="q" placeholder="住所・地名（地図の長押しでも指定可）"> <button id="search">検索</button> <button id="stop">案内終了</button> <button id="close">閉じる</button></div><div id="list"></div></div>
-<div class="v g" id="menu"><button data-v="map">現在地</button><button data-v="audio">オーディオ</button><button id="boot2">起動画面</button><button id="nb">昼／夜</button></div>
+<div class="v g" id="menu"><button data-v="conf">設定</button></div>
+<div class="v g" id="conf"><button data-v="set" data-k="audio">AUDIOアプリ設定</button><button data-v="set" data-k="short">ショートカット設定</button><button id="nb">昼／夜</button><button data-v="menu">← 戻る</button></div>
 <div class="v g" id="audio"></div>
+<div class="v g" id="set"></div>
+<div class="v g" id="navi"><button data-v="menu">← 戻る</button><button id="voice"></button></div>
 <div class="v" id="boot">HDD NAVI</div>
 </div>
 <div class="side"><button data-v="map">現在地</button><button id="dest">目的地</button><button data-v="menu">メニュー</button><button id="out">広域</button></div>
@@ -36,8 +42,8 @@ function night(d){$('u').classList.toggle('night',d)}
 function tone(h,t,d){ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.frequency.value=h;g.gain.setValueAtTime(.15,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+d)}
 function boot(){show('boot');[523,659,784,1047].forEach((h,i)=>tone(h,i*.18,.5));setTimeout(()=>show('map'),2500)}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tone(1500,0,.07);
-if(b.dataset.v)show(b.dataset.v);if(b.dataset.p)App.open(b.dataset.p);if(b.id==='prev')App.media(false);if(b.id==='next')App.media(true);if(b.id==='pwr'){$('off').hidden=false;App.screen(false)}if(b.dataset.v==='audio'){apps();$('find').hidden=true}
-if(b.id==='boot2')boot();if(b.id==='nb')night(!$('u').classList.contains('night'));
+if(b.dataset.v)show(b.dataset.v);if(b.dataset.p)App.open(b.dataset.p);if(b.id==='prev')App.media(false);if(b.id==='next')App.media(true);if(b.id==='pwr'){$('off').hidden=false;App.screen(false)}if(b.dataset.v==='audio'){apps();$('find').hidden=true}if(b.dataset.v==='set')settings(b.dataset.k);if(b.dataset.v==='menu')menu()
+if(b.id==='nb')night(!$('u').classList.contains('night'));
 if(map){if(b.id==='in')map.zoomIn();if(b.id==='out')map.zoomOut();if(b.dataset.v==='map'){follow=true;if(pos)map.setView(pos)}}});
 if(window.L){map=L.map('map',{zoomControl:false}).setView([35.68,139.76],15);
 L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,attribution:'地理院タイル'}).addTo(map);
@@ -45,7 +51,9 @@ map.on('dragstart',()=>follow=false);
 navigator.geolocation.watchPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];if(!me)me=L.circleMarker(pos,{radius:10,color:'#fff',fillColor:'#e0262c',fillOpacity:1}).addTo(map);me.setLatLng(pos);if(follow)map.setView(pos);guide()},()=>{},{enableHighAccuracy:true})}
 else $('map').textContent='地図の読み込みにはネット接続が必要です';
 let goal,line,steps=[],path=[],n=1,last=0,said='';
-const say=t=>{if(window.App)App.speak(t)},msg=t=>$('turn').textContent=t;
+const voiceOn=()=>localStorage.getItem('voice')!=='off',label=()=>$('voice').textContent='案内音声：'+(voiceOn()?'オン':'オフ');
+$('voice').onclick=()=>{localStorage.setItem('voice',voiceOn()?'off':'on');label()};label();
+const say=t=>{if(window.App&&voiceOn())App.speak(t)},msg=t=>$('turn').textContent=t;
 const km=m=>m<1000?Math.round(m/10)*10+'m':(m/1000).toFixed(1)+'km';
 function turn(s){const m=s.maneuver,d=m.modifier||'';if(m.type==='arrive')return '目的地';if(m.type.includes('roundabout')||m.type==='rotary')return '環状交差点';
 return d==='uturn'?'Uターン':d.includes('left')?'左方向':d.includes('right')?'右方向':'直進'}
@@ -74,8 +82,15 @@ try{const r=await(await fetch('https://msearch.gsi.go.jp/address-search/AddressS
 l.textContent=r.length?'':'見つかりません';r.slice(0,8).forEach(f=>{const b=document.createElement('button');b.textContent=f.properties.title;const c=f.geometry.coordinates;b.onclick=()=>go([c[1],c[0]]);l.append(b)})}catch(e){l.textContent='検索できませんでした'}};
 if(map){map.attributionControl.addAttribution('経路 © OpenStreetMap contributors / OSRM');
 map.on('contextmenu',e=>{if(confirm('ここへ案内しますか？'))go([e.latlng.lat,e.latlng.lng])})}
-function apps(){const a=$('audio');a.textContent='';const l=JSON.parse(App.apps());if(!l.length)a.textContent='音楽アプリが見つかりません';
-l.forEach(x=>{const b=document.createElement('button');b.textContent=x.name;b.dataset.p=x.pkg;a.append(b)})}
+function apps(){const a=$('audio');a.textContent='';const s=chosen('audio'),l=JSON.parse(App.allApps()).filter(x=>s.includes(x.pkg));if(!l.length)a.textContent='メニューの「AUDIOアプリ設定」でアプリを選んでください';
+l.forEach(x=>{const b=document.createElement('button');icon(b,x);b.dataset.p=x.pkg;a.append(b)})}
+function icon(b,x){const i=document.createElement('img');i.src=App.icon(x.pkg);i.alt='';b.append(i,x.name)}
+function chosen(k){const v=localStorage.getItem(k);return v?JSON.parse(v):k==='audio'?JSON.parse(App.apps()).map(x=>x.pkg):[]}
+function menu(){const m=$('menu');m.querySelectorAll('[data-p]').forEach(e=>e.remove());const s=chosen('short');if(!s.length)return;
+JSON.parse(App.allApps()).filter(x=>s.includes(x.pkg)).forEach(x=>{const b=document.createElement('button');icon(b,x);b.dataset.p=x.pkg;m.append(b)})}
+function settings(k){const a=$('set');a.textContent='';let s=chosen(k);const back=document.createElement('button');back.textContent='← 戻る';back.dataset.v='conf';a.append(back);
+JSON.parse(App.allApps()).sort((x,y)=>s.includes(y.pkg)-s.includes(x.pkg)||x.name.localeCompare(y.name,'ja')).forEach(x=>{const b=document.createElement('button');icon(b,x);b.classList.toggle('sel',s.includes(x.pkg));
+b.onclick=()=>{s=s.includes(x.pkg)?s.filter(p=>p!==x.pkg):s.concat(x.pkg);localStorage.setItem(k,JSON.stringify(s));b.classList.toggle('sel')};a.append(b)})}
 $('off').onclick=()=>{$('off').hidden=true;App.screen(true)};
 boot();
 </script></body></html>
