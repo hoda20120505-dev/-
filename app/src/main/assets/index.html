@@ -3,7 +3,7 @@
 <style>
 html,body{margin:0;height:100%;background:#111;color:#fff;font-family:sans-serif;overflow:hidden}
 #u{display:grid;grid-template-columns:11% 1fr 11%;height:100%;gap:6px;box-sizing:border-box;padding:6px}
-.side{display:grid;gap:6px}button{font:inherit;font-size:2.2vw;color:#fff;background:#303538;border:2px solid #666;border-radius:8px}
+.side{display:grid;gap:6px;grid-auto-rows:calc(25% - 5px);align-content:start;min-height:0}button{font:inherit;font-size:2.2vw;color:#fff;background:#303538;border:2px solid #666;border-radius:8px}
 button:active{filter:brightness(1.7)}
 .night .side button{color:#c6ff3d;border-color:#9bdc1f;box-shadow:0 0 12px #9bdc1f}
 #s{position:relative;overflow:hidden;background:#082b2e}
@@ -16,16 +16,17 @@ button:active{filter:brightness(1.7)}
 #turn,#find{position:absolute;z-index:500;left:8px;right:8px;background:#06383aee;border:2px solid #7fe0d6;border-radius:8px;padding:8px;font-size:2.4vw}
 #turn{top:8px}#find{top:8px;max-height:85%;overflow:auto}#turn:empty,#find[hidden]{display:none}
 #find input{font:inherit;width:60%}#find button{display:block;width:100%;margin-top:6px;text-align:left}#find .row button{display:inline;width:auto}
-</style></head><body><div id="u">
-<div class="side"><button data-v="map">現在地</button><button id="dest">目的地</button><button data-v="menu">メニュー</button><button id="in">詳細</button><button id="out">広域</button></div>
+.skip{display:grid;grid-template-columns:1fr 1fr;gap:4px}#audio{overflow:auto;align-content:start;grid-auto-rows:22%}#off{position:fixed;inset:0;background:#000;z-index:2000}#off[hidden]{display:none}
+</style></head><body><div id="off" hidden></div><div id="u">
+<div class="side"><button id="pwr">PWR</button><button data-v="audio">AUDIO</button><div class="skip"><button id="prev">⏮</button><button id="next">⏭</button></div><button id="in">詳細</button></div>
 <div id="s">
 <div class="v on" id="map"></div>
 <div id="turn"></div><div id="find" hidden><div class="row"><input id="q" placeholder="住所・地名（地図の長押しでも指定可）"> <button id="search">検索</button> <button id="stop">案内終了</button> <button id="close">閉じる</button></div><div id="list"></div></div>
-<div class="v g" id="menu"><button data-v="map">現在地</button><button data-v="audio">オーディオ</button><button id="boot2">起動画面</button><button id="nb">昼／夜</button><button class="gm">Googleマップ</button></div>
-<div class="v g" id="audio"><button id="sp">Spotifyを開く</button><button data-v="map">戻る</button></div>
+<div class="v g" id="menu"><button data-v="map">現在地</button><button data-v="audio">オーディオ</button><button id="boot2">起動画面</button><button id="nb">昼／夜</button></div>
+<div class="v g" id="audio"></div>
 <div class="v" id="boot">HDD NAVI</div>
 </div>
-<div class="side"><button data-v="audio">オーディオ</button><button data-v="menu">設定</button><button id="follow">追従</button><button class="gm">Google<br>マップ</button></div>
+<div class="side"><button data-v="map">現在地</button><button id="dest">目的地</button><button data-v="menu">メニュー</button><button id="out">広域</button></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -35,9 +36,9 @@ function night(d){$('u').classList.toggle('night',d)}
 function tone(h,t,d){ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.frequency.value=h;g.gain.setValueAtTime(.15,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+d)}
 function boot(){show('boot');[523,659,784,1047].forEach((h,i)=>tone(h,i*.18,.5));setTimeout(()=>show('map'),2500)}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tone(1500,0,.07);
-if(b.dataset.v)show(b.dataset.v);if(b.id==='sp')App.open('com.spotify.music');if(b.classList.contains('gm'))App.open('com.google.android.apps.maps');
+if(b.dataset.v)show(b.dataset.v);if(b.dataset.p)App.open(b.dataset.p);if(b.id==='prev')App.media(false);if(b.id==='next')App.media(true);if(b.id==='pwr'){$('off').hidden=false;App.screen(false)}if(b.dataset.v==='audio'){apps();$('find').hidden=true}
 if(b.id==='boot2')boot();if(b.id==='nb')night(!$('u').classList.contains('night'));
-if(map){if(b.id==='in')map.zoomIn();if(b.id==='out')map.zoomOut();if(b.id==='follow'){follow=true;show('map');if(pos)map.setView(pos)}}});
+if(map){if(b.id==='in')map.zoomIn();if(b.id==='out')map.zoomOut();if(b.dataset.v==='map'){follow=true;if(pos)map.setView(pos)}}});
 if(window.L){map=L.map('map',{zoomControl:false}).setView([35.68,139.76],15);
 L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,attribution:'地理院タイル'}).addTo(map);
 map.on('dragstart',()=>follow=false);
@@ -73,5 +74,8 @@ try{const r=await(await fetch('https://msearch.gsi.go.jp/address-search/AddressS
 l.textContent=r.length?'':'見つかりません';r.slice(0,8).forEach(f=>{const b=document.createElement('button');b.textContent=f.properties.title;const c=f.geometry.coordinates;b.onclick=()=>go([c[1],c[0]]);l.append(b)})}catch(e){l.textContent='検索できませんでした'}};
 if(map){map.attributionControl.addAttribution('経路 © OpenStreetMap contributors / OSRM');
 map.on('contextmenu',e=>{if(confirm('ここへ案内しますか？'))go([e.latlng.lat,e.latlng.lng])})}
+function apps(){const a=$('audio');a.textContent='';const l=JSON.parse(App.apps());if(!l.length)a.textContent='音楽アプリが見つかりません';
+l.forEach(x=>{const b=document.createElement('button');b.textContent=x.name;b.dataset.p=x.pkg;a.append(b)})}
+$('off').onclick=()=>{$('off').hidden=true;App.screen(true)};
 boot();
 </script></body></html>
