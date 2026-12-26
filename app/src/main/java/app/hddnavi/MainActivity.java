@@ -41,6 +41,30 @@ public class MainActivity extends Activity implements SensorEventListener {
     catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, "アプリを開けませんでした", Toast.LENGTH_LONG).show()); }
   }
 
+  @JavascriptInterface public String apps() {
+    android.content.pm.PackageManager pm = getPackageManager();
+    java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+    for (String p : new String[]{"com.spotify.music", "in.krosbits.musicolet"})
+      if (pm.getLaunchIntentForPackage(p) != null) set.add(p);
+    for (android.content.pm.ResolveInfo r : pm.queryIntentServices(new Intent("android.media.browse.MediaBrowserService"), 0)) set.add(r.serviceInfo.packageName);
+    for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC), 0)) set.add(r.activityInfo.packageName);
+    org.json.JSONArray out = new org.json.JSONArray();
+    for (String p : set) {
+      if (pm.getLaunchIntentForPackage(p) == null) continue;
+      try { out.put(new org.json.JSONObject().put("pkg", p).put("name", pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString())); }
+      catch (Exception e) {}
+    }
+    return out.toString();
+  }
+  @JavascriptInterface public void media(boolean next) {
+    android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+    int k = next ? android.view.KeyEvent.KEYCODE_MEDIA_NEXT : android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, k));
+    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, k));
+  }
+  @JavascriptInterface public void screen(boolean on) {
+    runOnUiThread(() -> { WindowManager.LayoutParams p = getWindow().getAttributes(); p.screenBrightness = on ? -1f : 0.01f; getWindow().setAttributes(p); });
+  }
   @JavascriptInterface public void speak(String t) { tts.speak(t, TextToSpeech.QUEUE_ADD, null, "n"); }
   @Override protected void onDestroy() { tts.shutdown(); super.onDestroy(); }
 
