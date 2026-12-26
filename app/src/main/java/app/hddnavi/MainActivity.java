@@ -80,6 +80,57 @@ public class MainActivity extends Activity implements SensorEventListener {
       return "data:image/png;base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
     } catch (Exception e) { return ""; }
   }
+  private android.media.session.MediaController current() {
+    android.media.session.MediaSessionManager m = (android.media.session.MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
+    java.util.List<android.media.session.MediaController> l = m.getActiveSessions(new android.content.ComponentName(this, NL.class));
+    for (android.media.session.MediaController c : l) {
+      android.media.session.PlaybackState s = c.getPlaybackState();
+      if (s != null && s.getState() == android.media.session.PlaybackState.STATE_PLAYING) return c;
+    }
+    return l.isEmpty() ? null : l.get(0);
+  }
+  @JavascriptInterface public String now() {
+    org.json.JSONObject o = new org.json.JSONObject();
+    try {
+      android.media.session.MediaController c;
+      try { c = current(); } catch (SecurityException e) { return o.put("ok", false).toString(); }
+      o.put("ok", true);
+      if (c == null) return o.toString();
+      android.media.MediaMetadata d = c.getMetadata();
+      android.media.session.PlaybackState s = c.getPlaybackState();
+      if (d != null) {
+        o.put("title", d.getString("android.media.metadata.TITLE"));
+        o.put("artist", d.getString("android.media.metadata.ARTIST"));
+        o.put("album", d.getString("android.media.metadata.ALBUM"));
+        o.put("dur", d.getLong("android.media.metadata.DURATION"));
+      }
+      if (s != null) {
+        boolean playing = s.getState() == android.media.session.PlaybackState.STATE_PLAYING;
+        long pos = s.getPosition();
+        if (playing) pos += (long) ((android.os.SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
+        o.put("playing", playing).put("pos", Math.max(0, pos));
+      }
+    } catch (org.json.JSONException e) {}
+    return o.toString();
+  }
+  @JavascriptInterface public void playPause() {
+    try {
+      android.media.session.MediaController c = current();
+      if (c != null) {
+        android.media.session.PlaybackState s = c.getPlaybackState();
+        if (s != null && s.getState() == android.media.session.PlaybackState.STATE_PLAYING) c.getTransportControls().pause();
+        else c.getTransportControls().play();
+        return;
+      }
+    } catch (SecurityException e) {}
+    android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+  }
+  @JavascriptInterface public void allow() {
+    try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
+    catch (Exception e) {}
+  }
   @JavascriptInterface public void media(boolean next) {
     android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
     int k = next ? android.view.KeyEvent.KEYCODE_MEDIA_NEXT : android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS;

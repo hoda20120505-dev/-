@@ -20,6 +20,7 @@ button:active{filter:brightness(1.7)}
 .g #no{display:none}#set button.sel{background:#e0a020;color:#000;border-color:#fff}
 #menu,#conf{overflow:auto;align-content:start;grid-auto-rows:22%}
 .g button img{height:1.8em;width:1.8em;vertical-align:middle;margin-right:.4em}
+#np{grid-column:1/-1;grid-row:span 3;background:#06181a;border:2px solid #7fe0d6;border-radius:8px;padding:8px;overflow:hidden;font-size:2.2vw}#nt{font-size:1.5em;color:#8ff0ff}#np button{font-size:1em;margin:6px 8px 0 0;padding:.4em 1em}#np button[hidden]{display:none}
 </style></head><body><div id="off" hidden></div><div id="u">
 <div class="side"><button id="pwr">PWR</button><button data-v="audio">AUDIO</button><div class="skip"><button id="prev">⏮</button><button id="next">⏭</button></div><button id="in">詳細</button></div>
 <div id="s">
@@ -82,9 +83,18 @@ try{const r=await(await fetch('https://msearch.gsi.go.jp/address-search/AddressS
 l.textContent=r.length?'':'見つかりません';r.slice(0,8).forEach(f=>{const b=document.createElement('button');b.textContent=f.properties.title;const c=f.geometry.coordinates;b.onclick=()=>go([c[1],c[0]]);l.append(b)})}catch(e){l.textContent='検索できませんでした'}};
 if(map){map.attributionControl.addAttribution('経路 © OpenStreetMap contributors / OSRM');
 map.on('contextmenu',e=>{if(confirm('ここへ案内しますか？'))go([e.latlng.lat,e.latlng.lng])})}
-function apps(){const a=$('audio');a.textContent='';const s=chosen('audio'),l=JSON.parse(App.allApps()).filter(x=>s.includes(x.pkg));if(!l.length)a.textContent='メニューの「AUDIOアプリ設定」でアプリを選んでください';
+function apps(){const a=$('audio');a.textContent='';a.append(np);tickNow();const s=chosen('audio'),l=JSON.parse(App.allApps()).filter(x=>s.includes(x.pkg));if(!l.length)a.append('メニュー→設定→AUDIOアプリ設定でアプリを選んでください');
 l.forEach(x=>{const b=document.createElement('button');icon(b,x);b.dataset.p=x.pkg;a.append(b)})}
 function icon(b,x){const i=document.createElement('img');i.src=App.icon(x.pkg);i.alt='';b.append(i,x.name)}
+const np=document.createElement('div');np.id='np';
+np.innerHTML='<div id="nt"></div><div id="na"></div><div id="nl"></div><div id="ntime"></div><button id="pp">⏯ 再生／一時停止</button><button id="perm">曲情報の取得を許可</button>';
+const q=s=>np.querySelector(s),mmss=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+q('#pp').onclick=()=>{App.playPause();setTimeout(tickNow,300)};q('#perm').onclick=()=>App.allow();
+function tickNow(){if(!$('audio').classList.contains('on'))return;const d=JSON.parse(App.now());q('#perm').hidden=d.ok;
+q('#nt').textContent=d.title||(d.ok?'再生中の曲はありません':'曲名を表示するには許可が必要です');
+q('#na').textContent=d.artist||'';q('#nl').textContent=d.album||'';
+q('#ntime').textContent=d.title?(d.playing?'▶ ':'❚❚ ')+mmss(d.pos)+(d.dur>0?' / '+mmss(d.dur):''):''}
+setInterval(tickNow,1000);
 function chosen(k){const v=localStorage.getItem(k);return v?JSON.parse(v):k==='audio'?JSON.parse(App.apps()).map(x=>x.pkg):[]}
 function menu(){const m=$('menu');m.querySelectorAll('[data-p]').forEach(e=>e.remove());const s=chosen('short');if(!s.length)return;
 JSON.parse(App.allApps()).filter(x=>s.includes(x.pkg)).forEach(x=>{const b=document.createElement('button');icon(b,x);b.dataset.p=x.pkg;m.append(b)})}
