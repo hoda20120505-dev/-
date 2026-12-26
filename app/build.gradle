@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'app.hddnavi'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'app.hddnavi'; minSdk 28; targetSdk 28
+    versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+    versionName "1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+  }
+  signingConfigs { debug { storeFile file('debug.p12'); storeType 'PKCS12'; storePassword 'android'; keyAlias 'k'; keyPassword 'android' } }
+  lint { checkReleaseBuilds false; abortOnError false }
+}

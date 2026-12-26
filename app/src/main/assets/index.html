@@ -1,0 +1,77 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+html,body{margin:0;height:100%;background:#111;color:#fff;font-family:sans-serif;overflow:hidden}
+#u{display:grid;grid-template-columns:11% 1fr 11%;height:100%;gap:6px;box-sizing:border-box;padding:6px}
+.side{display:grid;gap:6px}button{font:inherit;font-size:2.2vw;color:#fff;background:#303538;border:2px solid #666;border-radius:8px}
+button:active{filter:brightness(1.7)}
+.night .side button{color:#c6ff3d;border-color:#9bdc1f;box-shadow:0 0 12px #9bdc1f}
+#s{position:relative;overflow:hidden;background:#082b2e}
+.v{position:absolute;inset:0;visibility:hidden}.v.on{visibility:visible}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:5%;box-sizing:border-box}
+.g button{background:linear-gradient(#1f8a87,#0c4548);border-color:#7fe0d6;font-size:3vw}
+.night .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.85)}
+#boot{display:flex;align-items:center;justify-content:center;font-size:5vw;letter-spacing:.2em;background:radial-gradient(#1f8a87,#000 75%);z-index:999}
+#boot:not(.on){display:none}
+#turn,#find{position:absolute;z-index:500;left:8px;right:8px;background:#06383aee;border:2px solid #7fe0d6;border-radius:8px;padding:8px;font-size:2.4vw}
+#turn{top:8px}#find{top:8px;max-height:85%;overflow:auto}#turn:empty,#find[hidden]{display:none}
+#find input{font:inherit;width:60%}#find button{display:block;width:100%;margin-top:6px;text-align:left}#find .row button{display:inline;width:auto}
+</style></head><body><div id="u">
+<div class="side"><button data-v="map">現在地</button><button id="dest">目的地</button><button data-v="menu">メニュー</button><button id="in">詳細</button><button id="out">広域</button></div>
+<div id="s">
+<div class="v on" id="map"></div>
+<div id="turn"></div><div id="find" hidden><div class="row"><input id="q" placeholder="住所・地名（地図の長押しでも指定可）"> <button id="search">検索</button> <button id="stop">案内終了</button> <button id="close">閉じる</button></div><div id="list"></div></div>
+<div class="v g" id="menu"><button data-v="map">現在地</button><button data-v="audio">オーディオ</button><button id="boot2">起動画面</button><button id="nb">昼／夜</button><button class="gm">Googleマップ</button></div>
+<div class="v g" id="audio"><button id="sp">Spotifyを開く</button><button data-v="map">戻る</button></div>
+<div class="v" id="boot">HDD NAVI</div>
+</div>
+<div class="side"><button data-v="audio">オーディオ</button><button data-v="menu">設定</button><button id="follow">追従</button><button class="gm">Google<br>マップ</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);let map,me,pos,follow=true,ac;
+function show(v){document.querySelectorAll('.v').forEach(e=>e.classList.toggle('on',e.id===v))}
+function night(d){$('u').classList.toggle('night',d)}
+function tone(h,t,d){ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.frequency.value=h;g.gain.setValueAtTime(.15,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+d)}
+function boot(){show('boot');[523,659,784,1047].forEach((h,i)=>tone(h,i*.18,.5));setTimeout(()=>show('map'),2500)}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tone(1500,0,.07);
+if(b.dataset.v)show(b.dataset.v);if(b.id==='sp')App.open('com.spotify.music');if(b.classList.contains('gm'))App.open('com.google.android.apps.maps');
+if(b.id==='boot2')boot();if(b.id==='nb')night(!$('u').classList.contains('night'));
+if(map){if(b.id==='in')map.zoomIn();if(b.id==='out')map.zoomOut();if(b.id==='follow'){follow=true;show('map');if(pos)map.setView(pos)}}});
+if(window.L){map=L.map('map',{zoomControl:false}).setView([35.68,139.76],15);
+L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,attribution:'地理院タイル'}).addTo(map);
+map.on('dragstart',()=>follow=false);
+navigator.geolocation.watchPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];if(!me)me=L.circleMarker(pos,{radius:10,color:'#fff',fillColor:'#e0262c',fillOpacity:1}).addTo(map);me.setLatLng(pos);if(follow)map.setView(pos);guide()},()=>{},{enableHighAccuracy:true})}
+else $('map').textContent='地図の読み込みにはネット接続が必要です';
+let goal,line,steps=[],path=[],n=1,last=0,said='';
+const say=t=>{if(window.App)App.speak(t)},msg=t=>$('turn').textContent=t;
+const km=m=>m<1000?Math.round(m/10)*10+'m':(m/1000).toFixed(1)+'km';
+function turn(s){const m=s.maneuver,d=m.modifier||'';if(m.type==='arrive')return '目的地';if(m.type.includes('roundabout')||m.type==='rotary')return '環状交差点';
+return d==='uturn'?'Uターン':d.includes('left')?'左方向':d.includes('right')?'右方向':'直進'}
+async function route(){if(!goal)return;if(!pos){msg('現在地を取得中です');return}
+last=Date.now();msg('ルート検索中');const g=goal;
+try{const r=await(await fetch(`https://router.project-osrm.org/route/v1/driving/${pos[1]},${pos[0]};${g[1]},${g[0]}?overview=full&geometries=geojson&steps=true`)).json();
+if(g!==goal)return;const t=r.routes[0];path=t.geometry.coordinates.map(c=>[c[1],c[0]]);steps=t.legs[0].steps;n=1;said='';
+if(line)line.remove();line=L.polyline(path,{color:'#1463ff',weight:8,opacity:.75}).addTo(map);
+say('ルート案内を開始します。およそ'+km(t.distance));guide()}catch(e){msg('ルートを取得できませんでした。目的地を選び直してください')}}
+function stop(){goal=null;steps=[];path=[];if(line)line.remove();line=null;msg('')}
+function off(){const k=Math.cos(pos[0]*Math.PI/180),P=a=>[(a[1]-pos[1])*111320*k,(a[0]-pos[0])*111320];let best=1e9;
+for(let i=1;i<path.length;i++){const a=P(path[i-1]),b=P(path[i]),x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,-(a[0]*x+a[1]*y)/(x*x+y*y||1)));best=Math.min(best,Math.hypot(a[0]+t*x,a[1]+t*y))}return best}
+function guide(){if(!goal)return;if(!steps.length){if(Date.now()-last>15000)route();return}
+if(map.distance(pos,goal)<30){say('目的地周辺です。案内を終了します');stop();return}
+if(off()>60&&Date.now()-last>15000){say('ルートを再検索します');route();return}
+const s=steps[n];if(!s)return;const d=map.distance(pos,[s.maneuver.location[1],s.maneuver.location[0]]);
+msg(km(d)+'先 '+turn(s)+(s.name?'（'+s.name+'）':''));
+const key=n+(d<60?'a':d<300?'b':'');if(key!==String(n)&&key!==said){said=key;say((d<60?'まもなく':'およそ'+km(d)+'先')+turn(s)+'です')}
+if(d<25&&n<steps.length-1)n++}
+function go(p){goal=p;steps=[];$('find').hidden=true;follow=true;show('map');route()}
+$('dest').onclick=()=>{show('map');$('find').hidden=false};
+$('close').onclick=()=>$('find').hidden=true;
+$('stop').onclick=()=>{stop();$('find').hidden=true};
+$('search').onclick=async()=>{const l=$('list');l.textContent='検索中';
+try{const r=await(await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q='+encodeURIComponent($('q').value))).json();
+l.textContent=r.length?'':'見つかりません';r.slice(0,8).forEach(f=>{const b=document.createElement('button');b.textContent=f.properties.title;const c=f.geometry.coordinates;b.onclick=()=>go([c[1],c[0]]);l.append(b)})}catch(e){l.textContent='検索できませんでした'}};
+if(map){map.attributionControl.addAttribution('経路 © OpenStreetMap contributors / OSRM');
+map.on('contextmenu',e=>{if(confirm('ここへ案内しますか？'))go([e.latlng.lat,e.latlng.lng])})}
+boot();
+</script></body></html>
