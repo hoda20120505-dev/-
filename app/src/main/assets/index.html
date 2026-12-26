@@ -10,7 +10,7 @@ button:active{filter:brightness(1.7)}
 .v{position:absolute;inset:0;visibility:hidden}.v.on{visibility:visible}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:5%;box-sizing:border-box}
 .g button{background:linear-gradient(#1f8a87,#0c4548);border-color:#7fe0d6;font-size:3vw}
-.night .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.85)}
+#me{overflow:visible}.night .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.85)}
 #boot{display:flex;align-items:center;justify-content:center;font-size:5vw;letter-spacing:.2em;background:radial-gradient(#1f8a87,#000 75%);z-index:999}
 #boot:not(.on){display:none}
 #turn,#find{position:absolute;z-index:500;left:8px;right:8px;background:#06383aee;border:2px solid #7fe0d6;border-radius:8px;padding:8px;font-size:2.4vw}
@@ -49,7 +49,7 @@ if(map){if(b.id==='in')map.zoomIn();if(b.id==='out')map.zoomOut();if(b.dataset.v
 if(window.L){map=L.map('map',{zoomControl:false}).setView([35.68,139.76],15);
 L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,attribution:'地理院タイル'}).addTo(map);
 map.on('dragstart',()=>follow=false);
-navigator.geolocation.watchPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];if(!me)me=L.circleMarker(pos,{radius:10,color:'#fff',fillColor:'#e0262c',fillOpacity:1}).addTo(map);me.setLatLng(pos);if(follow)map.setView(pos);guide()},()=>{},{enableHighAccuracy:true})}
+navigator.geolocation.watchPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];if(!me)me=L.marker(pos,{icon:arrow,interactive:false}).addTo(map);turnArrow(p.coords);me.setLatLng(pos);if(follow)map.setView(pos);guide()},()=>{},{enableHighAccuracy:true})}
 else $('map').textContent='地図の読み込みにはネット接続が必要です';
 let goal,line,steps=[],path=[],n=1,last=0,said='';
 const voiceOn=()=>localStorage.getItem('voice')!=='off',label=()=>$('voice').textContent='案内音声：'+(voiceOn()?'オン':'オフ');
@@ -95,6 +95,13 @@ q('#nt').textContent=d.title||(d.ok?'再生中の曲はありません':'曲名�
 q('#na').textContent=d.artist||'';q('#nl').textContent=d.album||'';
 q('#ntime').textContent=d.title?(d.playing?'▶ ':'❚❚ ')+mmss(d.pos)+(d.dur>0?' / '+mmss(d.dur):''):''}
 setInterval(tickNow,1000);
+const arrow=window.L&&L.divIcon({className:'',iconSize:[64,64],iconAnchor:[32,37],html:'<svg id="me" width="64" height="64" viewBox="0 0 100 100" style="transform-origin:50% 58%"><circle cx="50" cy="58" r="34" fill="#fff" fill-opacity=".75" stroke="#1463ff" stroke-width="7"/><path d="M50 8L72 72L50 60L28 72Z" fill="#1463ff" stroke="#fff" stroke-width="3"/></svg>'});
+let dir=0,prev;
+function turnArrow(c){const p=[c.latitude,c.longitude];
+if(c.heading!=null&&!isNaN(c.heading)&&c.speed>1){dir=c.heading;prev=p}
+else if(!prev)prev=p;
+else if(map.distance(prev,p)>8){dir=Math.atan2((p[1]-prev[1])*Math.cos(p[0]*Math.PI/180),p[0]-prev[0])*180/Math.PI;prev=p}
+const e=$('me');if(e)e.style.transform='rotate('+dir+'deg)'}
 function chosen(k){const v=localStorage.getItem(k);return v?JSON.parse(v):k==='audio'?JSON.parse(App.apps()).map(x=>x.pkg):[]}
 function menu(){const m=$('menu');m.querySelectorAll('[data-p]').forEach(e=>e.remove());const s=chosen('short');if(!s.length)return;
 JSON.parse(App.allApps()).filter(x=>s.includes(x.pkg)).forEach(x=>{const b=document.createElement('button');icon(b,x);b.dataset.p=x.pkg;m.append(b)})}
